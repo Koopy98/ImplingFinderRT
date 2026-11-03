@@ -1,7 +1,9 @@
 package com.hablapatabla.implingfinder.model;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 @Getter
 @AllArgsConstructor
@@ -93,5 +95,25 @@ public enum ImplingFinderEnum {
                 return imp.npcId;
         }
         return -1;
+    }
+
+    /**
+     * Like getIdByNameFuzzy, but returns every NPC ID that maps to the
+     * matched type, base ID plus all jar-colour variants, instead of just
+     * the base ID. Needed anywhere a type match is used to filter a list of
+     * real sightings (e.g. the type filter buttons): most real sightings of
+     * a jar-variant type (Crystal, Baby, Young, etc.) come in on a variant
+     * ID, so filtering on the base ID alone silently drops almost
+     * everything. findById already treats every variant ID as the same
+     * type (see the static map above), so this just inverts that lookup.
+     */
+    public static List<Integer> getAllIdsByNameFuzzy(String name) {
+        List<Integer> ids = new ArrayList<>();
+        for (Map.Entry<Integer, ImplingFinderEnum> e : map.entrySet()) {
+            if (e.getValue().name.contains(name)) {
+                ids.add(e.getKey());
+            }
+        }
+        return ids;
     }
 }

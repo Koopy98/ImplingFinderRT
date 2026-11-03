@@ -275,7 +275,13 @@ public class ImplingFinderPanel extends PluginPanel {
         List<Integer> l = new ArrayList<>();
         for (ImplingFinderButton ib : buttonList) {
             if (ib.isSelected())
-                l.add(ImplingFinderEnum.getIdByNameFuzzy(ib.getName()));
+                // Every NPC ID for the selected type (base + jar-colour
+                // variants), not just the base ID - see
+                // ImplingFinderEnum.getAllIdsByNameFuzzy. Without this,
+                // selecting a specific type like Crystal instead of Recent
+                // filtered out most real sightings of that type, since most
+                // come in on a variant ID.
+                l.addAll(ImplingFinderEnum.getAllIdsByNameFuzzy(ib.getName()));
         }
         return l;
     }
