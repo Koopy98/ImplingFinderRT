@@ -211,7 +211,7 @@ public class ImplingFinderPlugin extends Plugin {
         if (!isImpling(npc.getId()))
             return;
 
-        if (wantSpawnNotifications)
+        if (wantSpawnNotifications && panel.isImplingSelected(npc.getId()))
             notifier.notify("An impling just spawned!");
 
         ImplingFinderData imp = makeImp(npc);

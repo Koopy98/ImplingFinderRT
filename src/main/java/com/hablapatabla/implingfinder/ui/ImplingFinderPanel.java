@@ -286,6 +286,26 @@ public class ImplingFinderPanel extends PluginPanel {
         return l;
     }
 
+    /**
+     * Returns whether the side-panel selection includes this NPC. Recent is
+     * the unfiltered view, so it includes every impling type for notifications.
+     */
+    public boolean isImplingSelected(int npcId) {
+        ImplingFinderEnum implingType = ImplingFinderEnum.findById(npcId);
+        if (implingType == null)
+            return false;
+
+        for (ImplingFinderButton ib : buttonList) {
+            if (!ib.isSelected())
+                continue;
+
+            if (ib.getName().equals("Recent") || ImplingFinderEnum.findById(
+                    ImplingFinderEnum.getIdByNameFuzzy(ib.getName())) == implingType)
+                return true;
+        }
+        return false;
+    }
+
     private void populateButtonList() {
         buttonList.clear();
         for (String s : TargetableImplings) {
