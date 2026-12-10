@@ -83,6 +83,58 @@ public interface ImplingFinderConfig extends Config
         return "https://ko-fi.com/koopyosrs";
     }
 
+    // Which impling types trigger a spawn notification, independent of which
+    // types are shown in the side panel. The panel's own type checkboxes
+    // only ever controlled display, never notifications; this is the first
+    // control that lets someone, for example, keep every type visible in the
+    // list while only getting pinged for Dragon and Crystal. Defaults all
+    // true so existing behavior (notify for every type, same as today) is
+    // unchanged unless someone opts into narrowing it down. Master toggle
+    // for notifications overall remains implingSpawnNotify() above, this
+    // only narrows which types count once that's on.
+    @ConfigSection(
+            name = "Notify For",
+            description = "When Spawn Notification is on above, only ping for these impling types. Doesn't affect what's shown in the side panel.",
+            position = 50
+    )
+    String notificationFilters = "notificationFilters";
+
+    @ConfigItem(keyName="notifyBaby", name="Baby", description="Spawn notification for Baby implings", position=0, section="notificationFilters")
+    default boolean notifyBaby() { return true; }
+
+    @ConfigItem(keyName="notifyYoung", name="Young", description="Spawn notification for Young implings", position=1, section="notificationFilters")
+    default boolean notifyYoung() { return true; }
+
+    @ConfigItem(keyName="notifyGourmet", name="Gourmet", description="Spawn notification for Gourmet implings", position=2, section="notificationFilters")
+    default boolean notifyGourmet() { return true; }
+
+    @ConfigItem(keyName="notifyEarth", name="Earth", description="Spawn notification for Earth implings", position=3, section="notificationFilters")
+    default boolean notifyEarth() { return true; }
+
+    @ConfigItem(keyName="notifyEssence", name="Essence", description="Spawn notification for Essence implings", position=4, section="notificationFilters")
+    default boolean notifyEssence() { return true; }
+
+    @ConfigItem(keyName="notifyEclectic", name="Eclectic", description="Spawn notification for Eclectic implings", position=5, section="notificationFilters")
+    default boolean notifyEclectic() { return true; }
+
+    @ConfigItem(keyName="notifyNature", name="Nature", description="Spawn notification for Nature implings", position=6, section="notificationFilters")
+    default boolean notifyNature() { return true; }
+
+    @ConfigItem(keyName="notifyMagpie", name="Magpie", description="Spawn notification for Magpie implings", position=7, section="notificationFilters")
+    default boolean notifyMagpie() { return true; }
+
+    @ConfigItem(keyName="notifyNinja", name="Ninja", description="Spawn notification for Ninja implings", position=8, section="notificationFilters")
+    default boolean notifyNinja() { return true; }
+
+    @ConfigItem(keyName="notifyDragon", name="Dragon", description="Spawn notification for Dragon implings", position=9, section="notificationFilters")
+    default boolean notifyDragon() { return true; }
+
+    @ConfigItem(keyName="notifyLucky", name="Lucky", description="Spawn notification for Lucky implings", position=10, section="notificationFilters")
+    default boolean notifyLucky() { return true; }
+
+    @ConfigItem(keyName="notifyCrystal", name="Crystal", description="Spawn notification for Crystal implings", position=11, section="notificationFilters")
+    default boolean notifyCrystal() { return true; }
+
     @ConfigSection(
             name = "Filter Locations",
             description = "Show or hide implings by named location. Collapsed by default since there are 193 entries.",

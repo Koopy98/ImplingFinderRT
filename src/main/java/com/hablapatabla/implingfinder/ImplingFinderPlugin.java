@@ -211,12 +211,38 @@ public class ImplingFinderPlugin extends Plugin {
         if (!isImpling(npc.getId()))
             return;
 
-        if (wantSpawnNotifications)
+        if (wantSpawnNotifications && shouldNotifyForType(npc.getId()))
             notifier.notify("An impling just spawned!");
 
         ImplingFinderData imp = makeImp(npc);
         logger.error(imp.toString());
         implingsToUpload.add(imp);
+    }
+
+    // Looks up the per-type "Notify For" config checkbox for the type this
+    // npcId belongs to. findById already treats every jar-colour variant ID
+    // as its base type, so a variant spawn (the common case) resolves
+    // correctly without needing its own case here. Deliberately independent
+    // of the side panel's display selection, see the config class for why.
+    private boolean shouldNotifyForType(int npcId) {
+        ImplingFinderEnum type = ImplingFinderEnum.findById(npcId);
+        if (type == null)
+            return false;
+        switch (type) {
+            case BABY: return config.notifyBaby();
+            case YOUNG: return config.notifyYoung();
+            case GOURMET: return config.notifyGourmet();
+            case EARTH: return config.notifyEarth();
+            case ESSENCE: return config.notifyEssence();
+            case ECLECTIC: return config.notifyEclectic();
+            case NATURE: return config.notifyNature();
+            case MAGPIE: return config.notifyMagpie();
+            case NINJA: return config.notifyNinja();
+            case DRAGON: return config.notifyDragon();
+            case LUCKY: return config.notifyLucky();
+            case CRYSTAL: return config.notifyCrystal();
+            default: return false;
+        }
     }
 
     // Classification now goes strictly by the NPC's real, authoritative ID
