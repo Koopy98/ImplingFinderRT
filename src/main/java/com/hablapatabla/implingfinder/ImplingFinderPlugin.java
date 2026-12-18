@@ -15,17 +15,22 @@ import net.runelite.api.NPC;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.NpcSpawned;
+import net.runelite.api.events.NpcChanged;
+import net.runelite.api.events.NpcDespawned;
 import net.runelite.client.Notifier;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.hooks.Hooks;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.task.Schedule;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 import net.runelite.client.ui.overlay.worldmap.WorldMapPointManager;
 import net.runelite.client.util.ImageUtil;
 import org.slf4j.Logger;
@@ -79,8 +84,40 @@ public class ImplingFinderPlugin extends Plugin {
     @Inject
     private ClientThread clientThread;
 
+    @Inject
+    private Hooks hooks;
+
+    @Inject
+    private OverlayManager overlayManager;
+
+    @Inject
+    private ModelOutlineRenderer modelOutlineRenderer;
+
+    @Inject
+    private ImplingFinderHighlightOverlay highlightOverlay;
+
     @Getter(AccessLevel.PACKAGE)
     private NavigationButton button = null;
+
+    // Every impling NPC currently spawned in the loaded scene, kept in sync
+    // via onNpcSpawned/onNpcChanged (add) and onNpcDespawned (remove). Backs
+    // both the hide feature (ImplingFinderHighlightOverlay doesn't need this
+    // one, the draw listener below checks type directly) and the highlight
+    // overlay, which needs to know which live NPCs to draw on without
+    // rescanning client.getNpcs() every frame.
+    @Getter(AccessLevel.PACKAGE)
+    private final Set<NPC> trackedImplingNpcs = Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+    // Backs the "Hide From Game" config section (issue #3, Speeddymon,
+    // Dec 13 2026). The client calls this for every renderable it's about
+    // to draw, including NPCs; returning false here is what actually makes
+    // a hidden impling type invisible and unclickable, same mechanism the
+    // standalone "Entity Hider" plugin uses.
+    private final Hooks.RenderableDrawListener drawListener = (renderable, drawingUI) -> {
+        if (!(renderable instanceof NPC))
+            return true;
+        return !shouldHideType(((NPC) renderable).getId());
+    };
 
     @Getter(AccessLevel.PACKAGE)
     private List<ImplingFinderData> implingsToUpload = new ArrayList<>();
@@ -154,11 +191,17 @@ public class ImplingFinderPlugin extends Plugin {
             panel.showSplash();
         else
             panel.continuePastSplash();
+
+        hooks.registerRenderableDrawListener(drawListener);
+        overlayManager.add(highlightOverlay);
     }
 
     @Override
     protected void shutDown() throws Exception {
         clientToolbar.removeNavigation(button);
+        hooks.unregisterRenderableDrawListener(drawListener);
+        overlayManager.remove(highlightOverlay);
+        trackedImplingNpcs.clear();
     }
 
     private void loadPluginPanel() {
@@ -204,11 +247,42 @@ public class ImplingFinderPlugin extends Plugin {
 
     @Subscribe
     public void onNpcSpawned(NpcSpawned npcSpawned) {
-        final NPC npc = npcSpawned.getNpc();
+        handleImplingVisible(npcSpawned.getNpc());
+    }
+
+    // Speeddymon reported (Dec 14 2026) that spawn notifications
+    // intermittently don't fire when hopping into a world where an impling
+    // already exists, per a theory that this plugin only ever checked
+    // NpcSpawned, which can fire before an NPC is identifiable (name/id
+    // still unresolved), so a sighting that only becomes identifiable
+    // afterward was silently missed - the same case RuneLite's own built-in
+    // Implings plugin covers by also checking NpcChanged. Re-running the
+    // same handling here closes that gap: if onNpcSpawned bailed out early
+    // because the NPC wasn't identifiable yet, this catches it once its
+    // composition resolves.
+    @Subscribe
+    public void onNpcChanged(NpcChanged npcChanged) {
+        handleImplingVisible(npcChanged.getNpc());
+    }
+
+    @Subscribe
+    public void onNpcDespawned(NpcDespawned npcDespawned) {
+        trackedImplingNpcs.remove(npcDespawned.getNpc());
+    }
+
+    private void handleImplingVisible(NPC npc) {
         if (npc.getName() == null)
             return;
 
         if (!isImpling(npc.getId()))
+            return;
+
+        // De-dupes by NPC object identity, not id: the same physical NPC
+        // firing NpcChanged again (e.g. a later unrelated composition
+        // change) must not be re-counted as a brand new sighting, but a
+        // second NpcSpawned-then-NpcChanged pair for a genuinely different
+        // NPC instance still goes through once.
+        if (!trackedImplingNpcs.add(npc))
             return;
 
         if (wantSpawnNotifications && shouldNotifyForType(npc.getId()))
@@ -241,6 +315,59 @@ public class ImplingFinderPlugin extends Plugin {
             case DRAGON: return config.notifyDragon();
             case LUCKY: return config.notifyLucky();
             case CRYSTAL: return config.notifyCrystal();
+            default: return false;
+        }
+    }
+
+    // Backs the "Hide From Game" config section, checked both by the
+    // renderable draw listener (visuals/clicking) above and by
+    // shouldHighlightType below (a hidden type never highlights either).
+    private boolean shouldHideType(int npcId) {
+        ImplingFinderEnum type = ImplingFinderEnum.findById(npcId);
+        if (type == null)
+            return false;
+        switch (type) {
+            case BABY: return config.hideBaby();
+            case YOUNG: return config.hideYoung();
+            case GOURMET: return config.hideGourmet();
+            case EARTH: return config.hideEarth();
+            case ESSENCE: return config.hideEssence();
+            case ECLECTIC: return config.hideEclectic();
+            case NATURE: return config.hideNature();
+            case MAGPIE: return config.hideMagpie();
+            case NINJA: return config.hideNinja();
+            case DRAGON: return config.hideDragon();
+            case LUCKY: return config.hideLucky();
+            case CRYSTAL: return config.hideCrystal();
+            default: return false;
+        }
+    }
+
+    // Backs the "Highlighting" config section. Package-private so
+    // ImplingFinderHighlightOverlay (same package) can call it directly
+    // rather than duplicating this switch. A hidden type always returns
+    // false here regardless of its own highlight checkbox, satisfying
+    // Speeddymon's third requirement (hiding a type turns off its highlight
+    // automatically) with no extra state.
+    boolean shouldHighlightType(int npcId) {
+        if (shouldHideType(npcId))
+            return false;
+        ImplingFinderEnum type = ImplingFinderEnum.findById(npcId);
+        if (type == null)
+            return false;
+        switch (type) {
+            case BABY: return config.highlightBaby();
+            case YOUNG: return config.highlightYoung();
+            case GOURMET: return config.highlightGourmet();
+            case EARTH: return config.highlightEarth();
+            case ESSENCE: return config.highlightEssence();
+            case ECLECTIC: return config.highlightEclectic();
+            case NATURE: return config.highlightNature();
+            case MAGPIE: return config.highlightMagpie();
+            case NINJA: return config.highlightNinja();
+            case DRAGON: return config.highlightDragon();
+            case LUCKY: return config.highlightLucky();
+            case CRYSTAL: return config.highlightCrystal();
             default: return false;
         }
     }

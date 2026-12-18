@@ -135,6 +135,122 @@ public interface ImplingFinderConfig extends Config
     @ConfigItem(keyName="notifyCrystal", name="Crystal", description="Spawn notification for Crystal implings", position=11, section="notificationFilters")
     default boolean notifyCrystal() { return true; }
 
+    // Which impling types are made invisible and unclickable in the game
+    // world itself. Requested by Speeddymon, issue #3 (Dec 13 2026): in
+    // crowded Puro-Puro, a low-tier impling sharing a tile with a high-tier
+    // one can eat a misclick, hiding the ones you don't want removes that
+    // risk entirely. Defaults all false (nothing hidden) so nobody's game
+    // changes unless they opt in. Hiding a type also always suppresses its
+    // highlight below, with no extra state needed, see
+    // ImplingFinderPlugin.shouldHighlightType.
+    @ConfigSection(
+            name = "Hide From Game",
+            description = "Make these impling types invisible and unclickable in the game world. Doesn't affect the side panel list or uploads.",
+            position = 60
+    )
+    String hideFilters = "hideFilters";
+
+    @ConfigItem(keyName="hideBaby", name="Baby", description="Hide Baby implings from the game world", position=0, section="hideFilters")
+    default boolean hideBaby() { return false; }
+
+    @ConfigItem(keyName="hideYoung", name="Young", description="Hide Young implings from the game world", position=1, section="hideFilters")
+    default boolean hideYoung() { return false; }
+
+    @ConfigItem(keyName="hideGourmet", name="Gourmet", description="Hide Gourmet implings from the game world", position=2, section="hideFilters")
+    default boolean hideGourmet() { return false; }
+
+    @ConfigItem(keyName="hideEarth", name="Earth", description="Hide Earth implings from the game world", position=3, section="hideFilters")
+    default boolean hideEarth() { return false; }
+
+    @ConfigItem(keyName="hideEssence", name="Essence", description="Hide Essence implings from the game world", position=4, section="hideFilters")
+    default boolean hideEssence() { return false; }
+
+    @ConfigItem(keyName="hideEclectic", name="Eclectic", description="Hide Eclectic implings from the game world", position=5, section="hideFilters")
+    default boolean hideEclectic() { return false; }
+
+    @ConfigItem(keyName="hideNature", name="Nature", description="Hide Nature implings from the game world", position=6, section="hideFilters")
+    default boolean hideNature() { return false; }
+
+    @ConfigItem(keyName="hideMagpie", name="Magpie", description="Hide Magpie implings from the game world", position=7, section="hideFilters")
+    default boolean hideMagpie() { return false; }
+
+    @ConfigItem(keyName="hideNinja", name="Ninja", description="Hide Ninja implings from the game world", position=8, section="hideFilters")
+    default boolean hideNinja() { return false; }
+
+    @ConfigItem(keyName="hideDragon", name="Dragon", description="Hide Dragon implings from the game world", position=9, section="hideFilters")
+    default boolean hideDragon() { return false; }
+
+    @ConfigItem(keyName="hideLucky", name="Lucky", description="Hide Lucky implings from the game world", position=10, section="hideFilters")
+    default boolean hideLucky() { return false; }
+
+    @ConfigItem(keyName="hideCrystal", name="Crystal", description="Hide Crystal implings from the game world", position=11, section="hideFilters")
+    default boolean hideCrystal() { return false; }
+
+    // Which impling types get an in-game highlight, plus one shared color
+    // and render style for all of them. Same issue as the hiding section
+    // above. Scoped to one global color/style rather than per-type
+    // customization for this first version - the issue called per-type
+    // enable/disable a must-have and per-type color "good to have", so the
+    // must-have is what shipped first. Straightforward to add per-type
+    // colors later if it turns out people want that too.
+    @ConfigSection(
+            name = "Highlighting",
+            description = "Draw a highlight on these impling types in the game world. A type hidden above never gets a highlight, even if checked on here.",
+            position = 65
+    )
+    String highlightFilters = "highlightFilters";
+
+    @ConfigItem(keyName="highlightColor", name="Highlight color", description="Color used for every highlighted impling type below", position=0, section="highlightFilters")
+    default java.awt.Color highlightColor() { return java.awt.Color.CYAN; }
+
+    @ConfigItem(keyName="highlightStyle", name="Highlight style", description="Outline draws a shape around the model. Tile marks the ground tile it's standing on.", position=1, section="highlightFilters")
+    default HighlightStyle highlightStyle() { return HighlightStyle.OUTLINE; }
+
+    @ConfigItem(keyName="highlightBaby", name="Baby", description="Highlight Baby implings", position=2, section="highlightFilters")
+    default boolean highlightBaby() { return false; }
+
+    @ConfigItem(keyName="highlightYoung", name="Young", description="Highlight Young implings", position=3, section="highlightFilters")
+    default boolean highlightYoung() { return false; }
+
+    @ConfigItem(keyName="highlightGourmet", name="Gourmet", description="Highlight Gourmet implings", position=4, section="highlightFilters")
+    default boolean highlightGourmet() { return false; }
+
+    @ConfigItem(keyName="highlightEarth", name="Earth", description="Highlight Earth implings", position=5, section="highlightFilters")
+    default boolean highlightEarth() { return false; }
+
+    @ConfigItem(keyName="highlightEssence", name="Essence", description="Highlight Essence implings", position=6, section="highlightFilters")
+    default boolean highlightEssence() { return false; }
+
+    @ConfigItem(keyName="highlightEclectic", name="Eclectic", description="Highlight Eclectic implings", position=7, section="highlightFilters")
+    default boolean highlightEclectic() { return false; }
+
+    @ConfigItem(keyName="highlightNature", name="Nature", description="Highlight Nature implings", position=8, section="highlightFilters")
+    default boolean highlightNature() { return false; }
+
+    @ConfigItem(keyName="highlightMagpie", name="Magpie", description="Highlight Magpie implings", position=9, section="highlightFilters")
+    default boolean highlightMagpie() { return false; }
+
+    @ConfigItem(keyName="highlightNinja", name="Ninja", description="Highlight Ninja implings", position=10, section="highlightFilters")
+    default boolean highlightNinja() { return false; }
+
+    @ConfigItem(keyName="highlightDragon", name="Dragon", description="Highlight Dragon implings", position=11, section="highlightFilters")
+    default boolean highlightDragon() { return false; }
+
+    @ConfigItem(keyName="highlightLucky", name="Lucky", description="Highlight Lucky implings", position=12, section="highlightFilters")
+    default boolean highlightLucky() { return false; }
+
+    @ConfigItem(keyName="highlightCrystal", name="Crystal", description="Highlight Crystal implings", position=13, section="highlightFilters")
+    default boolean highlightCrystal() { return false; }
+
+    enum HighlightStyle {
+        OUTLINE {
+            public String toString() { return "Outline"; }
+        },
+        TILE {
+            public String toString() { return "Tile"; }
+        }
+    }
+
     @ConfigSection(
             name = "Filter Locations",
             description = "Show or hide implings by named location. Collapsed by default since there are 193 entries.",
