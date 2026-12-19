@@ -16,6 +16,8 @@ import net.runelite.api.NPC;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.WorldView;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.NpcChanged;
 import net.runelite.api.events.NpcDespawned;
@@ -98,17 +100,32 @@ public class ImplingFinderPlugin extends Plugin {
     @Inject
     private ImplingFinderHighlightOverlay highlightOverlay;
 
+    @Inject
+    private ImplingFinderMinimapOverlay minimapOverlay;
+
     @Getter(AccessLevel.PACKAGE)
     private NavigationButton button = null;
 
-    // Every impling NPC currently spawned in the loaded scene, kept in sync
-    // via onNpcSpawned/onNpcChanged (add) and onNpcDespawned (remove). Backs
-    // both the hide feature (ImplingFinderHighlightOverlay doesn't need this
-    // one, the draw listener below checks type directly) and the highlight
-    // overlay, which needs to know which live NPCs to draw on without
-    // rescanning client.getNpcs() every frame.
+    // Impling NPCs that have already been processed by handleImplingVisible
+    // (spawn notification sent, sighting queued for upload). Only used to
+    // stop the same NPC being notified/uploaded twice; the overlays draw
+    // from highlightNpcs below instead.
     @Getter(AccessLevel.PACKAGE)
     private final Set<NPC> trackedImplingNpcs = Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+    // What the highlight and minimap overlays actually draw. Rebuilt from
+    // scratch every game tick by scanning every NPC in the scene, instead of
+    // being maintained from spawn/despawn events like trackedImplingNpcs.
+    // Event-based tracking missed implings that never fired a fresh
+    // NpcSpawned (already in the scene when the plugin started, or still in
+    // view across a map reload), which left some implings with no highlight
+    // at all (Speeddymon, Dec 19 2026, two Nature implings, only one
+    // outlined). A full rescan can't miss anything that's actually loaded,
+    // and NPCs only move/appear on tick boundaries, so once per tick is as
+    // fresh as per-frame scanning would be. Replaced wholesale (never
+    // mutated) so the render thread always sees a consistent list.
+    @Getter(AccessLevel.PACKAGE)
+    private volatile List<NPC> highlightNpcs = Collections.emptyList();
 
     // Backs the "Hide From Game" config section (issue #3, Speeddymon,
     // Dec 13 2026). The client calls this for every renderable it's about
@@ -207,6 +224,8 @@ public class ImplingFinderPlugin extends Plugin {
 
         hooks.registerRenderableDrawListener(drawListener);
         overlayManager.add(highlightOverlay);
+        overlayManager.add(minimapOverlay);
+        clientThread.invoke(this::rebuildHighlightNpcs);
     }
 
     @Override
@@ -214,7 +233,9 @@ public class ImplingFinderPlugin extends Plugin {
         clientToolbar.removeNavigation(button);
         hooks.unregisterRenderableDrawListener(drawListener);
         overlayManager.remove(highlightOverlay);
+        overlayManager.remove(minimapOverlay);
         trackedImplingNpcs.clear();
+        highlightNpcs = Collections.emptyList();
     }
 
     private void loadPluginPanel() {
@@ -283,19 +304,51 @@ public class ImplingFinderPlugin extends Plugin {
         trackedImplingNpcs.remove(npcDespawned.getNpc());
     }
 
-    // World hops (and other full scene reloads) tear down every NPC at
-    // once without reliably firing NpcDespawned for each of them, so
-    // trackedImplingNpcs could otherwise keep a stale NPC reference after
-    // the hop, and the highlight overlay would go on drawing an outline
-    // for an impling that's no longer really there (reported Dec 18 2026,
-    // a frozen highlight left behind after hopping worlds). GameState
-    // flips to LOADING on every hop/teleport/scene reload, so clearing the
-    // tracked set there is the reliable cleanup point, on top of the
-    // normal per-NPC NpcDespawned removal above.
+    // trackedImplingNpcs is only the "already notified/uploaded" de-dupe set
+    // now; drawing comes from highlightNpcs, rebuilt every tick below.
+    // It used to be cleared on every LOADING state to stop a frozen outline
+    // after a hop (Dec 18 2026), but LOADING also fires on teleports and
+    // ordinary map reloads while walking, where NPCs still in view are kept
+    // and never fire NpcSpawned again, so clearing there dropped them for
+    // good (the Dec 19 2026 missing-highlight report). Clearing only on
+    // HOPPING and LOGIN_SCREEN matches what RuneLite's own NPC Indicators
+    // plugin and NpcOverlayService do.
     @Subscribe
     public void onGameStateChanged(GameStateChanged gameStateChanged) {
-        if (gameStateChanged.getGameState() == GameState.LOADING)
+        GameState state = gameStateChanged.getGameState();
+        if (state == GameState.HOPPING || state == GameState.LOGIN_SCREEN)
             trackedImplingNpcs.clear();
+        if (state != GameState.LOGGED_IN)
+            highlightNpcs = Collections.emptyList();
+    }
+
+    @Subscribe
+    public void onGameTick(GameTick gameTick) {
+        rebuildHighlightNpcs();
+    }
+
+    // Must run on the client thread (game tick or clientThread.invoke).
+    private void rebuildHighlightNpcs() {
+        if (client.getGameState() != GameState.LOGGED_IN) {
+            highlightNpcs = Collections.emptyList();
+            return;
+        }
+        WorldView wv = client.getTopLevelWorldView();
+        if (wv == null) {
+            highlightNpcs = Collections.emptyList();
+            return;
+        }
+        List<NPC> found = new ArrayList<>();
+        for (NPC npc : wv.npcs()) {
+            if (npc == null)
+                continue;
+            int id = npc.getId();
+            if (id == -1 || !isImpling(id))
+                continue;
+            if (shouldHighlightType(id))
+                found.add(npc);
+        }
+        highlightNpcs = found;
     }
 
     private void handleImplingVisible(NPC npc) {

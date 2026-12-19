@@ -206,40 +206,49 @@ public interface ImplingFinderConfig extends Config
     @ConfigItem(keyName="highlightStyle", name="Highlight style", description="Outline draws a shape around the model. Tile marks the ground tile it's standing on.", position=1, section="highlightFilters")
     default HighlightStyle highlightStyle() { return HighlightStyle.OUTLINE; }
 
-    @ConfigItem(keyName="highlightBaby", name="Baby", description="Highlight Baby implings", position=2, section="highlightFilters")
+    @ConfigItem(keyName="highlightShowName", name="Show name above impling", description="Show the impling's name above it in the game world, for every highlighted type", position=2, section="highlightFilters")
+    default boolean highlightShowName() { return false; }
+
+    @ConfigItem(keyName="highlightShowOnMinimap", name="Show on minimap", description="Draw a dot on the minimap for every highlighted type, in the highlight color", position=3, section="highlightFilters")
+    default boolean highlightShowOnMinimap() { return false; }
+
+    @ConfigItem(keyName="highlightShowNameOnMinimap", name="Show name on minimap", description="Show the impling's name next to its minimap dot. Only applies when Show on minimap is on.", position=4, section="highlightFilters")
+    default boolean highlightShowNameOnMinimap() { return false; }
+
+    @ConfigItem(keyName="highlightBaby", name="Baby", description="Highlight Baby implings", position=5, section="highlightFilters")
     default boolean highlightBaby() { return false; }
 
-    @ConfigItem(keyName="highlightYoung", name="Young", description="Highlight Young implings", position=3, section="highlightFilters")
+    @ConfigItem(keyName="highlightYoung", name="Young", description="Highlight Young implings", position=6, section="highlightFilters")
     default boolean highlightYoung() { return false; }
 
-    @ConfigItem(keyName="highlightGourmet", name="Gourmet", description="Highlight Gourmet implings", position=4, section="highlightFilters")
+    @ConfigItem(keyName="highlightGourmet", name="Gourmet", description="Highlight Gourmet implings", position=7, section="highlightFilters")
     default boolean highlightGourmet() { return false; }
 
-    @ConfigItem(keyName="highlightEarth", name="Earth", description="Highlight Earth implings", position=5, section="highlightFilters")
+    @ConfigItem(keyName="highlightEarth", name="Earth", description="Highlight Earth implings", position=8, section="highlightFilters")
     default boolean highlightEarth() { return false; }
 
-    @ConfigItem(keyName="highlightEssence", name="Essence", description="Highlight Essence implings", position=6, section="highlightFilters")
+    @ConfigItem(keyName="highlightEssence", name="Essence", description="Highlight Essence implings", position=9, section="highlightFilters")
     default boolean highlightEssence() { return false; }
 
-    @ConfigItem(keyName="highlightEclectic", name="Eclectic", description="Highlight Eclectic implings", position=7, section="highlightFilters")
+    @ConfigItem(keyName="highlightEclectic", name="Eclectic", description="Highlight Eclectic implings", position=10, section="highlightFilters")
     default boolean highlightEclectic() { return false; }
 
-    @ConfigItem(keyName="highlightNature", name="Nature", description="Highlight Nature implings", position=8, section="highlightFilters")
+    @ConfigItem(keyName="highlightNature", name="Nature", description="Highlight Nature implings", position=11, section="highlightFilters")
     default boolean highlightNature() { return false; }
 
-    @ConfigItem(keyName="highlightMagpie", name="Magpie", description="Highlight Magpie implings", position=9, section="highlightFilters")
+    @ConfigItem(keyName="highlightMagpie", name="Magpie", description="Highlight Magpie implings", position=12, section="highlightFilters")
     default boolean highlightMagpie() { return false; }
 
-    @ConfigItem(keyName="highlightNinja", name="Ninja", description="Highlight Ninja implings", position=10, section="highlightFilters")
+    @ConfigItem(keyName="highlightNinja", name="Ninja", description="Highlight Ninja implings", position=13, section="highlightFilters")
     default boolean highlightNinja() { return false; }
 
-    @ConfigItem(keyName="highlightDragon", name="Dragon", description="Highlight Dragon implings", position=11, section="highlightFilters")
+    @ConfigItem(keyName="highlightDragon", name="Dragon", description="Highlight Dragon implings", position=14, section="highlightFilters")
     default boolean highlightDragon() { return false; }
 
-    @ConfigItem(keyName="highlightLucky", name="Lucky", description="Highlight Lucky implings", position=12, section="highlightFilters")
+    @ConfigItem(keyName="highlightLucky", name="Lucky", description="Highlight Lucky implings", position=15, section="highlightFilters")
     default boolean highlightLucky() { return false; }
 
-    @ConfigItem(keyName="highlightCrystal", name="Crystal", description="Highlight Crystal implings", position=13, section="highlightFilters")
+    @ConfigItem(keyName="highlightCrystal", name="Crystal", description="Highlight Crystal implings", position=16, section="highlightFilters")
     default boolean highlightCrystal() { return false; }
 
     enum HighlightStyle {
