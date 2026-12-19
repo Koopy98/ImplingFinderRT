@@ -11,9 +11,11 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.NPC;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.NpcChanged;
 import net.runelite.api.events.NpcDespawned;
@@ -268,6 +270,21 @@ public class ImplingFinderPlugin extends Plugin {
     @Subscribe
     public void onNpcDespawned(NpcDespawned npcDespawned) {
         trackedImplingNpcs.remove(npcDespawned.getNpc());
+    }
+
+    // World hops (and other full scene reloads) tear down every NPC at
+    // once without reliably firing NpcDespawned for each of them, so
+    // trackedImplingNpcs could otherwise keep a stale NPC reference after
+    // the hop, and the highlight overlay would go on drawing an outline
+    // for an impling that's no longer really there (reported Dec 18 2026,
+    // a frozen highlight left behind after hopping worlds). GameState
+    // flips to LOADING on every hop/teleport/scene reload, so clearing the
+    // tracked set there is the reliable cleanup point, on top of the
+    // normal per-NPC NpcDespawned removal above.
+    @Subscribe
+    public void onGameStateChanged(GameStateChanged gameStateChanged) {
+        if (gameStateChanged.getGameState() == GameState.LOADING)
+            trackedImplingNpcs.clear();
     }
 
     private void handleImplingVisible(NPC npc) {
