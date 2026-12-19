@@ -194,6 +194,17 @@ public class ImplingFinderPlugin extends Plugin {
         else
             panel.continuePastSplash();
 
+        // wantSpawnNotifications previously only ever got set reactively,
+        // inside onConfigChanged, when the "notify on spawn" checkbox was
+        // actually toggled. It was never seeded from the saved config
+        // value here, so every client launch started with notifications
+        // effectively off regardless of what the checkbox said, until the
+        // user happened to flip it after the client was already running.
+        // That's very likely the real explanation for the "notifications
+        // don't fire" reports (Speeddymon, Dec 2026), not anything to do
+        // with world hops specifically.
+        wantSpawnNotifications = config.implingSpawnNotify();
+
         hooks.registerRenderableDrawListener(drawListener);
         overlayManager.add(highlightOverlay);
     }
