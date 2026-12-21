@@ -73,12 +73,17 @@ public class ImplingFinderWebManager {
                 // is never stale if it's ever actually needed. The other 7 types
                 // still have no fallback destination during a Supabase outage - a
                 // known, accepted gap rather than a silent one.
-                Request supabaseRequest = new Request.Builder()
+                // Each sighting is its own request, so each carries its own
+                // x-player-name (or none), and a mid-batch account switch
+                // never mixes names under one header.
+                Request.Builder supabaseBuilder = new Request.Builder()
                         .url(ImplingFinderPlugin.implingSupabasePostEndpoint)
                         .addHeader(CONTENT, JSON)
                         .addHeader("apikey", ImplingFinderPlugin.SUPABASE_ANON_KEY)
                         .addHeader("Authorization", "Bearer " + ImplingFinderPlugin.SUPABASE_ANON_KEY)
-                        .addHeader("Prefer", "return=minimal")
+                        .addHeader("Prefer", "return=minimal");
+                addPlayerNameHeader(supabaseBuilder, data.getPlayerName());
+                Request supabaseRequest = supabaseBuilder
                         .post(RequestBody.create(JSONTYPE, json))
                         .build();
 
@@ -105,7 +110,7 @@ public class ImplingFinderWebManager {
                 });
 
                 if (isFallbackCompatible(data.getNpcid())) {
-                    writeToFallbackSupabase(json);
+                    writeToFallbackSupabase(json, data.getPlayerName());
                 }
             }
         } catch (Exception e) {
@@ -122,13 +127,15 @@ public class ImplingFinderWebManager {
      * and means it's already warm and current if it's ever actually needed
      * for a read.
      */
-    private void writeToFallbackSupabase(String json) {
-        Request fallbackRequest = new Request.Builder()
+    private void writeToFallbackSupabase(String json, String playerName) {
+        Request.Builder fallbackBuilder = new Request.Builder()
                 .url(ImplingFinderPlugin.implingFallbackPostEndpoint)
                 .addHeader(CONTENT, JSON)
                 .addHeader("apikey", ImplingFinderPlugin.FALLBACK_SUPABASE_ANON_KEY)
                 .addHeader("Authorization", "Bearer " + ImplingFinderPlugin.FALLBACK_SUPABASE_ANON_KEY)
-                .addHeader("Prefer", "return=minimal")
+                .addHeader("Prefer", "return=minimal");
+        addPlayerNameHeader(fallbackBuilder, playerName);
+        Request fallbackRequest = fallbackBuilder
                 .post(RequestBody.create(JSONTYPE, json))
                 .build();
 
@@ -194,25 +201,43 @@ public class ImplingFinderWebManager {
     }
 
     /**
-     * Fetches the current contents of an implings_recent view - a
-     * restricted, read-only view that only ever exposes sightings from the
-     * last 10 minutes. Used for both the primary and fallback Supabase
-     * projects, since they're both PostgREST and both expose the same
-     * bare-JSON-array shape - the only difference is which URL/key gets
-     * passed in. Neither anon key has read access to its own raw implings
-     * table, only this view.
+     * Private username header for sighting uploads. Stored server side for
+     * contributor tracking and abuse prevention; nothing readable with the
+     * public key exposes it. Omitted entirely when the name is unknown.
+     * The name is already cleaned to printable ASCII in
+     * ImplingFinderPlugin.currentPlayerName(), so OkHttp won't reject it.
+     */
+    private static void addPlayerNameHeader(Request.Builder builder, String playerName) {
+        if (playerName != null && !playerName.isEmpty()) {
+            builder.addHeader("x-player-name", playerName);
+        }
+    }
+
+    /**
+     * Calls the fetch_implings database function (PostgREST RPC: POST with
+     * an empty JSON object body) on either the primary or fallback project;
+     * the only difference is which URL/key gets passed in. Returns the same
+     * bare JSON array get-implings used to.
+     *
+     * Throws on any non-2xx response (401, 404, 5xx, ...) so getData's
+     * fallback actually kicks in when the primary is broken. Previously an
+     * HTTP error quietly became an empty list, so the fallback only ever ran
+     * on outright network failures. A 2xx with an empty array is still a
+     * normal answer (no recent sightings, or a refused/banned caller) and
+     * does not throw.
      */
     private List<ImplingFinderData> fetchRecent(String endpoint, String apiKey) throws Exception {
         Request request = new Request.Builder()
-                .url(endpoint + "?select=*")
+                .url(endpoint)
+                .addHeader(CONTENT, JSON)
                 .addHeader("apikey", apiKey)
                 .addHeader("Authorization", "Bearer " + apiKey)
+                .post(RequestBody.create(JSONTYPE, "{}"))
                 .build();
 
         try (Response response = okHttpClient.newCall(request).execute()) {
             if (!response.isSuccessful()) {
-                logger.error("Recent-implings request unsuccessful: " + response.code());
-                return Collections.emptyList();
+                throw new IOException("Recent-implings request unsuccessful: " + response.code());
             }
             String body = response.body().string();
             Type listType = new TypeToken<List<ImplingFinderData>>() {}.getType();

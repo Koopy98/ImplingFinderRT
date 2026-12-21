@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.NPC;
+import net.runelite.api.Player;
 import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
@@ -156,7 +157,11 @@ public class ImplingFinderPlugin extends Plugin {
     // fallback, when the primary Supabase read fails outright.
     public static final String FALLBACK_SUPABASE_ANON_KEY = "sb_publishable_tuMJFjFAs1YfmtD8fM_mJA_bo7WtRPL";
     public static String implingFallbackPostEndpoint = "https://bpumxzxexxhelnahlcfk.supabase.co/rest/v1/implings";
-    public static String implingFallbackGetEndpoint = "https://bpumxzxexxhelnahlcfk.supabase.co/rest/v1/implings_recent";
+    // Reads call the fetch_implings database function through PostgREST's
+    // RPC endpoint (POST, empty JSON body). The old implings_recent view
+    // read never worked here (it always returned 401). Same response shape
+    // as the main project, limited to the 5 fallback types.
+    public static String implingFallbackGetEndpoint = "https://bpumxzxexxhelnahlcfk.supabase.co/rest/v1/rpc/fetch_implings";
 
     // Supabase endpoint and INSERT-only anon key for dual-write load testing.
     // The anon key has no SELECT policy — it can only INSERT data, meaning
@@ -166,12 +171,16 @@ public class ImplingFinderPlugin extends Plugin {
     // Hablapatabla explicitly enables it for testing.
     public static final String SUPABASE_ANON_KEY = "sb_publishable_QPK-l1a9QAakMIHPrCDCQQ_sY-quMIT";
     public static String implingSupabasePostEndpoint = "https://zoorgufqkavyngfhucgc.supabase.co/rest/v1/implings";
-    // Reads go against the restricted view, not the raw table - it only ever
-    // returns sightings from the last 10 minutes (matching the existing
-    // auto-delete window), so polling it faster than that gets no additional
-    // data. The anon key still has no SELECT grant on the raw table itself.
-    // Reads go through this Edge Function.
-    public static String implingSupabaseGetEndpoint = "https://zoorgufqkavyngfhucgc.supabase.co/functions/v1/get-implings";
+    // Reads call the fetch_implings database function through PostgREST's
+    // RPC endpoint (POST, empty JSON body), replacing the get-implings edge
+    // function (Dec 20 2026). Every edge function call is billed as an
+    // invocation, including scraper calls that get refused; plain REST/RPC
+    // requests are not. fetch_implings applies the same server-side checks
+    // (bans, RuneLite-only User-Agent, rate limit, contributor vs 60 second
+    // delayed data) and returns the same JSON array get-implings did. An
+    // empty array is a valid answer, not an error. Never override the
+    // User-Agent on these requests: the backend only serves RuneLite's own.
+    public static String implingSupabaseGetEndpoint = "https://zoorgufqkavyngfhucgc.supabase.co/rest/v1/rpc/fetch_implings";
 
     // Puro-Puro minigame area bounds (OSRS world coordinates).
     // Used to filter Puro-Puro sightings out of the results list when
@@ -477,8 +486,33 @@ public class ImplingFinderPlugin extends Plugin {
                                     .ycoord(point.getY())
                                     .plane(point.getPlane())
                                     .discoveredtime(Instant.now())
+                                    .playerName(currentPlayerName())
                                     .build();
         //logger.error("Making Imp:" + n.getName() + " " + datum.toString());
+    }
+
+    // Must be called on the client thread (makeImp only runs from
+    // NpcSpawned/NpcChanged handlers, which are). Returns null when not
+    // logged in or the name isn't available yet. RuneLite often reports
+    // names with non-breaking spaces (\u00A0) where a normal space appears
+    // in game; OkHttp rejects non-ASCII header values outright, so those
+    // become normal spaces and anything else outside printable ASCII is
+    // dropped (real OSRS names are only letters, digits, spaces, - and _).
+    private String currentPlayerName() {
+        Player local = client.getLocalPlayer();
+        if (local == null)
+            return null;
+        String name = local.getName();
+        if (name == null)
+            return null;
+        name = name.replace('\u00A0', ' ');
+        StringBuilder clean = new StringBuilder(name.length());
+        for (char c : name.toCharArray()) {
+            if (c >= 0x20 && c <= 0x7E)
+                clean.append(c);
+        }
+        String result = clean.toString().trim();
+        return result.isEmpty() ? null : result;
     }
 
     public BufferedImage getWorldMapImage() {

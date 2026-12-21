@@ -36,6 +36,16 @@ public class ImplingFinderData implements Comparable {
     @SerializedName("discoveredtime")
     private Instant discoveredtime;
 
+    // Logged-in player's name at the moment this impling was spotted (null
+    // if unknown). Sent only as the private x-player-name request header,
+    // never in the JSON body: transient fields are skipped by Gson, and the
+    // implings table has no such column, so serializing it would make every
+    // insert fail. Captured at spot time on the client thread rather than
+    // at upload time, so an account switch mid-batch still tags each
+    // sighting with the right name (Dec 20 2026 plugin update spec).
+    @Getter
+    private transient String playerName;
+
     private static Logger logger = LoggerFactory.getLogger(ImplingFinderData.class);
 
     @Override
